@@ -40,6 +40,7 @@ const APPS = [
 	// because it is a separate bundle on a separate port.
 	"console",
 	"tasks",
+	"music",
 ] as const;
 
 export type AppName = (typeof APPS)[number];
