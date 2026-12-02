@@ -41,6 +41,7 @@ const APPS = [
 	"console",
 	"tasks",
 	"music",
+	"travel",
 ] as const;
 
 export type AppName = (typeof APPS)[number];
