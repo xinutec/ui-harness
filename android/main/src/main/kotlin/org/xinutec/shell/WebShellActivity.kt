@@ -239,9 +239,10 @@ abstract class WebShellActivity : ComponentActivity() {
         }
         setContentView(root)
         onBackPressedDispatcher.addCallback(this, backCallback)
-        // An intent may name the page to open (a tapped notification); otherwise
-        // reopen where we left off. The configured URL is only the first-run default.
-        web.loadUrl(startUrl(intent) ?: restorePoint() ?: shell.url)
+        // An intent may name the page to open (a link to the app's own site, a
+        // tapped notification); otherwise reopen where we left off. The configured
+        // URL is only the first-run default.
+        web.loadUrl(opened(intent) ?: restorePoint() ?: shell.url)
     }
 
     /**
@@ -251,8 +252,12 @@ abstract class WebShellActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        startUrl(intent)?.let { web.loadUrl(it) }
+        opened(intent)?.let { web.loadUrl(it) }
     }
+
+    /** The page an intent asks for: a link to the app's own origin, else the app's [startUrl]. */
+    private fun opened(intent: Intent?): String? =
+        ownLink(shell.url, intent?.action, intent?.dataString) ?: startUrl(intent)
 
     /**
      * Commit cookies to disk before the process can be killed.

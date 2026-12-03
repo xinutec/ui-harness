@@ -127,3 +127,32 @@ internal fun staysInApp(
         else -> false
     }
 }
+
+/**
+ * A link the system handed the app (a tapped alert, a link in another app), to
+ * open in the app: only one at the app's own origin — the scheme, host and port
+ * of [appUrl] — and only for a VIEW. Anything else is null, and the intent goes
+ * on to the app's own [WebShellActivity.startUrl].
+ *
+ * The manifest claims the app's host for VIEW (the canonical WebView manifest,
+ * `${appScheme}://${appHost}`); this is the check that what arrives is that.
+ */
+internal fun ownLink(appUrl: String, action: String?, link: String?): String? {
+    if (action != "android.intent.action.VIEW" || link == null) return null
+    val app = runCatching { java.net.URI(appUrl) }.getOrNull() ?: return null
+    val got = runCatching { java.net.URI(link) }.getOrNull() ?: return null
+
+    fun port(u: java.net.URI) =
+        when {
+            u.port >= 0 -> u.port
+            u.scheme.equals("https", ignoreCase = true) -> 443
+            u.scheme.equals("http", ignoreCase = true) -> 80
+            else -> -1
+        }
+    val same =
+        got.scheme.equals(app.scheme, ignoreCase = true) &&
+            got.host != null &&
+            got.host.equals(app.host, ignoreCase = true) &&
+            port(got) == port(app)
+    return link.takeIf { same }
+}
