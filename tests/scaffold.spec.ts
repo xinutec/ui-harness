@@ -110,3 +110,8 @@ test('a screen with no up has nothing to check', async ({ page }) => {
   await serve(page, bar('menu'));
   await expectBackGoesUp(page, `${ORIGIN}/`);
 });
+
+test('a top screen whose bar has no leading button has nothing to check', async ({ page }) => {
+  await serve(page, '<ui-scaffold><mat-toolbar><h1>today</h1></mat-toolbar></ui-scaffold>');
+  await expectBackGoesUp(page, `${ORIGIN}/today`);
+});

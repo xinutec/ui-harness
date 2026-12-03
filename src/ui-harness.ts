@@ -1227,9 +1227,16 @@ export async function expectUpInTheBar(page: Page): Promise<void> {
  */
 export async function expectBackGoesUp(page: Page, url: string): Promise<void> {
 	await page.goto(url);
+	await page.locator("ui-scaffold mat-toolbar").waitFor();
 	const icon = "ui-scaffold mat-toolbar > button:first-child mat-icon";
-	await page.locator(icon).first().waitFor();
-	if ((await page.locator(icon).first().textContent())?.trim() !== "arrow_back") return;
+	// A top screen may have no leading button at all; the arrow can be drawn a moment after the bar.
+	const up = await page
+		.waitForFunction((sel) => document.querySelector(sel)?.textContent?.trim() === "arrow_back", icon, {
+			timeout: 2_000,
+		})
+		.then(() => true)
+		.catch(() => false);
+	if (!up) return;
 
 	const here = page.url();
 	const origin = new URL(here).origin;
@@ -1253,9 +1260,9 @@ export async function expectBackGoesUp(page: Page, url: string): Promise<void> {
 	await page.goto(url);
 	await page.locator(icon).first().click();
 	await page.waitForURL((u) => u.href !== url, { timeout: 5_000 });
-	const up = page.url();
-	if (where(back) !== where(up)) {
-		throw new LayoutError(`back from ${where(here)} as the first screen went to ${where(back)}, but the arrow goes to ${where(up)}`);
+	const arrow = page.url();
+	if (where(back) !== where(arrow)) {
+		throw new LayoutError(`back from ${where(here)} as the first screen went to ${where(back)}, but the arrow goes to ${where(arrow)}`);
 	}
 }
 
