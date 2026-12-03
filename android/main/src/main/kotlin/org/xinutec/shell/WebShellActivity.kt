@@ -65,7 +65,7 @@ import androidx.core.view.WindowInsetsControllerCompat
  * Anything that is not "a viewer": notifications, reminders, geofencing, file
  * chooser, permission prompts, hardware keys, extra WebViews. Those are overrides
  * ([onWebViewCreated], [createWebViewClient], [createWebChromeClient],
- * [startUrl], [onBackBeforeHistory], [onBackAtRoot], [hasExtraBackTargets]) rather
+ * [startUrl], [onBackBeforeHistory], [hasExtraBackTargets]) rather
  * than configuration flags — a flag can only express what was anticipated.
  *
  * ## What the app's manifest still owns
@@ -115,7 +115,6 @@ abstract class WebShellActivity : ComponentActivity() {
                     web.evaluateJavascript("history.back()", null)
                     return
                 }
-                if (onBackAtRoot()) return
                 // Nothing left in-app: hand back to the system to finish.
                 isEnabled = false
                 onBackPressedDispatcher.onBackPressed()
@@ -329,15 +328,9 @@ abstract class WebShellActivity : ComponentActivity() {
     protected open fun onBackBeforeHistory(): Boolean = false
 
     /**
-     * Handle back once in-app history is exhausted; true if it was consumed. This
-     * is where "up" lives when the SPA's history doesn't express it — messages
-     * escapes a deep-linked conversation to the list rather than exiting.
-     */
-    protected open fun onBackAtRoot(): Boolean = false
-
-    /**
      * Whether back has somewhere to go beyond the WebView's own history — an open
-     * overlay, or a screen [onBackAtRoot] would escape from. Consulted by
+     * overlay [onBackBeforeHistory] closes. Up from a first screen is not one: the
+     * scaffold's route table answers that, through [upBeneath]. Consulted by
      * [syncBack]; an app whose answer changes must call [syncBack] when it does.
      */
     protected open fun hasExtraBackTargets(): Boolean = false

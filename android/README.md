@@ -87,14 +87,15 @@ what was anticipated:
 | anything else on the page's lifecycle | `createWebViewClient()` → subclass `ShellWebViewClient` |
 | camera grants, file chooser, console | `createWebChromeClient()` → subclass `ShellWebChromeClient` |
 | an overlay that swallows back | `onBackBeforeHistory()` + `hasExtraBackTargets()` + `syncBack()` |
-| "up" the scaffold's route table does not express | `onBackAtRoot()` + `hasExtraBackTargets()` |
 | work on launch (schedule a poll, arm a geofence) | `onCreate`, after `super` |
 | hardware keys | `onKeyDown` / `onKeyUp`, as on any Activity |
 
 Back from the screen the app was opened on (a reopen, a deep link) goes to its
 `data.up` without an override: @xinutec/ui-scaffold puts up beneath it and answers
 `xinutecUpBeneath`, and the shell goes there with `history.back()`, because
-WebView's own back skips an entry a page added before the user touched it.
+WebView's own back skips an entry a page added before the user touched it. There
+is deliberately no Kotlin hook for up: a second path would disagree with the route
+table, and as a fallback it would hide the shared one breaking.
 
 The two client classes are `open inner class`es, so an app subclasses them and
 calls `super` — it extends the shell's behaviour rather than replacing it.
