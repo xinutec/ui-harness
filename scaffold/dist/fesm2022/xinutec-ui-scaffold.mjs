@@ -29,6 +29,7 @@ function overlayOnTop(history) {
 	return typeof state === "object" && state !== null && "overlay" in state;
 }
 const UP_BENEATH = "upBeneath";
+const UP_BENEATH_PROBE = "xinutecUpBeneath";
 function putUpBeneath(history, up) {
 	const here = history.path(true);
 	const state = history.getState();
@@ -522,6 +523,7 @@ var Place = class Place {
 		return { depth: settle(walk.depth, pending) };
 	}, this.seed()), map((walk) => (walk.depth?.current ?? 0) > 0)), { initialValue: false });
 	constructor() {
+		globalThis[UP_BENEATH_PROBE] = () => this.up() !== void 0 && !this.opened();
 		let first = !this.router.navigated;
 		if (!first) this.putUpBeneath(true);
 		this.router.events.pipe(filter((event) => event instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
@@ -930,6 +932,6 @@ i0.ɵɵngDeclareClassMetadata({
 		}]
 	}
 });
-export { Dialogs, PictureSheet, Pictures, Place, Scaffold, ScaffoldActions, ScaffoldContext, ScaffoldLeading, Sheets, TOP, UP, UP_BENEATH, declaredUp, resolveUp, scaffoldTitle, wireBack };
+export { Dialogs, PictureSheet, Pictures, Place, Scaffold, ScaffoldActions, ScaffoldContext, ScaffoldLeading, Sheets, TOP, UP, UP_BENEATH, UP_BENEATH_PROBE, declaredUp, resolveUp, scaffoldTitle, wireBack };
 
 //# sourceMappingURL=xinutec-ui-scaffold.mjs.map

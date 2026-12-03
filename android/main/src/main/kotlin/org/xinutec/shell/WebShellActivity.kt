@@ -111,6 +111,10 @@ abstract class WebShellActivity : ComponentActivity() {
                     web.goBack()
                     return
                 }
+                if (upBeneath) {
+                    web.evaluateJavascript("history.back()", null)
+                    return
+                }
                 if (onBackAtRoot()) return
                 // Nothing left in-app: hand back to the system to finish.
                 isEnabled = false
@@ -343,7 +347,25 @@ abstract class WebShellActivity : ComponentActivity() {
      * navigation; call it yourself when app state changes the answer.
      */
     protected fun syncBack() {
-        backCallback.isEnabled = web.canGoBack() || hasExtraBackTargets() || fullscreen != null
+        backCallback.isEnabled =
+            web.canGoBack() || upBeneath || hasExtraBackTargets() || fullscreen != null
+    }
+
+    /**
+     * Whether the page put its parent screen beneath the screen it was opened on
+     * (@xinutec/ui-scaffold's `putUpBeneath`). WebView's own back cannot reach
+     * that entry: Chromium skips history a page added before the user touched it,
+     * which is its defence against pages that trap back. So the page is asked, on
+     * every change to its history, and back goes there with `history.back()`,
+     * which the skip does not apply to.
+     */
+    private var upBeneath = false
+
+    private fun askUpBeneath() {
+        web.evaluateJavascript(UP_BENEATH_PROBE) { answer ->
+            upBeneath = answer == "true"
+            syncBack()
+        }
     }
 
     /**
@@ -407,6 +429,7 @@ abstract class WebShellActivity : ComponentActivity() {
                 prefs.edit { putString(KEY_LAST_URL, url) }
             }
             syncBack()
+            askUpBeneath()
         }
 
         // Paint the strips behind the system bars with the web UI's own surface
@@ -542,5 +565,9 @@ abstract class WebShellActivity : ComponentActivity() {
     private companion object {
         const val TAG = "web-shell"
         const val KEY_LAST_URL = "last_url"
+
+        /** The scaffold's answer, `UP_BENEATH_PROBE` in its `history.ts`; false on a page without it. */
+        const val UP_BENEATH_PROBE =
+            "typeof xinutecUpBeneath === 'function' && xinutecUpBeneath() === true"
     }
 }

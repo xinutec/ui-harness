@@ -45,6 +45,14 @@ export function overlayOnTop(history: Pick<History, 'getState'>): boolean {
  */
 export const UP_BENEATH = 'upBeneath';
 
+/**
+ * The global the Android shell calls to ask whether up is beneath the screen on
+ * view (`WebShellActivity.UP_BENEATH_PROBE`). WebView's own back skips an entry a
+ * page added before the user touched it, so the shell reaches that one with
+ * `history.back()`, and only when this says it is there.
+ */
+export const UP_BENEATH_PROBE = 'xinutecUpBeneath';
+
 /** The part of `Location` putting up beneath a screen uses. */
 export type Beneath = Pick<Location, 'replaceState' | 'go' | 'path' | 'getState'>;
 

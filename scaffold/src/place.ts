@@ -22,7 +22,7 @@ import {
 import { filter, map, scan } from 'rxjs';
 
 import { type Depth, type Step, settle } from './depth';
-import { isUpBeneath, overlayOnTop, putUpBeneath } from './history';
+import { isUpBeneath, overlayOnTop, putUpBeneath, UP_BENEATH_PROBE } from './history';
 import { declaredUp, resolveUp, type Up } from './up';
 
 /** Where the walk through history stands, and the navigation under way. */
@@ -102,6 +102,9 @@ export class Place {
   constructor() {
     // Back from the first screen must go up, not out (`putUpBeneath`); and when
     // back lands on that entry, its screen may have an up of its own.
+    // Every first screen with an up has it beneath, so that is the shell's answer.
+    (globalThis as Record<string, unknown>)[UP_BENEATH_PROBE] = (): boolean =>
+      this.up() !== undefined && !this.opened();
     let first = !this.router.navigated;
     if (!first) this.putUpBeneath(true);
     this.router.events

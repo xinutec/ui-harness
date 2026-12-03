@@ -1244,7 +1244,19 @@ export async function expectBackGoesUp(page: Page, url: string): Promise<void> {
 		const u = new URL(at);
 		return u.origin === origin ? `${u.pathname}${u.search}` : at;
 	};
-	await page.goBack();
+	// As the Android shell goes back: WebView's own back skips an entry the page
+	// added before the user touched it, so the shell asks the page and calls
+	// `history.back()`. Playwright's `goBack` would not skip it, and so would pass
+	// where a phone leaves the app.
+	const beneath = await page.evaluate(
+		() => (globalThis as { xinutecUpBeneath?: () => unknown }).xinutecUpBeneath?.() === true,
+	);
+	if (!beneath) {
+		throw new LayoutError(
+			`back from ${where(here)} as the first screen leaves the app on a phone: the page does not say up is beneath it (xinutecUpBeneath), so the Android shell has nowhere to go`,
+		);
+	}
+	await page.evaluate(() => history.back());
 	await page
 		.waitForURL((u) => u.href !== here, { timeout: 5_000 })
 		// dev-lint: allow-ignored-error a timeout here is fine: the check below reports back going nowhere

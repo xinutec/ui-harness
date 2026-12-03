@@ -55,6 +55,13 @@ export declare function wireBack(history: History, closed: Observable<unknown>):
  * dev-lint can see the installed scaffold does this (`DL-ANGULAR-BACK-LEAVES-APP`).
  */
 export declare const UP_BENEATH = "upBeneath";
+/**
+ * The global the Android shell calls to ask whether up is beneath the screen on
+ * view (`WebShellActivity.UP_BENEATH_PROBE`). WebView's own back skips an entry a
+ * page added before the user touched it, so the shell reaches that one with
+ * `history.back()`, and only when this says it is there.
+ */
+export declare const UP_BENEATH_PROBE = "xinutecUpBeneath";
 /** A picture to look at. */
 interface Picture {
   /** What it is, at the top: an address or a file name. */

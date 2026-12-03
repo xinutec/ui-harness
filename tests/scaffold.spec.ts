@@ -85,7 +85,7 @@ test('back from an unwired sheet leaves the screen, and says so', async ({ page 
 });
 
 /** A detail screen whose arrow goes to `/`, and which puts `/` beneath itself when it is first. */
-const detail = (seeds: boolean): string => `
+const detail = (seeds: boolean, says = seeds): string => `
   <ui-scaffold><mat-toolbar><button id="up"><mat-icon>arrow_back</mat-icon></button><h1>a task</h1></mat-toolbar></ui-scaffold>
   <script>
     document.getElementById('up').onclick = () => { location.href = '/'; };
@@ -94,6 +94,7 @@ const detail = (seeds: boolean): string => `
       history.replaceState({ upBeneath: true }, '', '/');
       history.pushState({}, '', here);
     }
+    if (${says}) window.xinutecUpBeneath = () => history.state?.upBeneath !== true;
   </script>`;
 
 test('back from a first screen that put up beneath it goes up', async ({ page }) => {
@@ -103,7 +104,7 @@ test('back from a first screen that put up beneath it goes up', async ({ page })
 
 test('back from a first screen with nothing beneath it leaves the app, and says so', async ({ page }) => {
   await serve(page, detail(false));
-  await expect(expectBackGoesUp(page, `${ORIGIN}/t/92`)).rejects.toThrow(/left the app/);
+  await expect(expectBackGoesUp(page, `${ORIGIN}/t/92`)).rejects.toThrow(/leaves the app on a phone/);
 });
 
 test('a screen with no up has nothing to check', async ({ page }) => {
@@ -114,4 +115,12 @@ test('a screen with no up has nothing to check', async ({ page }) => {
 test('a top screen whose bar has no leading button has nothing to check', async ({ page }) => {
   await serve(page, '<ui-scaffold><mat-toolbar><h1>today</h1></mat-toolbar></ui-scaffold>');
   await expectBackGoesUp(page, `${ORIGIN}/today`);
+});
+
+// What a phone did: the entry was there, history.back() reached it, but WebView's
+// own back skipped it and the app closed. Without the page saying so, the shell
+// cannot know to go there.
+test('up beneath that the page does not announce still leaves the app on a phone', async ({ page }) => {
+  await serve(page, detail(true, false));
+  await expect(expectBackGoesUp(page, `${ORIGIN}/t/92`)).rejects.toThrow(/does not say up is beneath it/);
 });
