@@ -297,6 +297,9 @@ A `:param` with no sample is refused by name rather than skipped.
 - `expectBackClosesOverlay(page, open)` — `open` opens a sheet or dialog; back
   closes it and leaves the URL alone. An overlay opened past `Sheets`/`Dialogs`
   has no history entry, so back leaves the screen and the check names that.
+- `expectBackGoesUp(page, url)` — open `url` as the first screen and go back
+  as the Android shell does: it must land where the bar's arrow goes. Run it
+  over every route on a fresh page each; a screen with no arrow passes.
 - `MISSING_BUNDLE_RECOVERY` and `expectRecoversFromMissingBundle(page, url,
   ready)` — a service worker can serve an index naming a `main-*.js` a later
   deploy removed, and the app never starts; its own recovery is inside that
