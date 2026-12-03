@@ -28,6 +28,23 @@ function overlayOnTop(history) {
 	const state = history.getState();
 	return typeof state === "object" && state !== null && "overlay" in state;
 }
+const UP_BENEATH = "upBeneath";
+function putUpBeneath(history, up) {
+	const here = history.path(true);
+	const state = history.getState();
+	let own = state;
+	if (typeof state === "object" && state !== null) {
+		const copy = { ...state };
+		delete copy[UP_BENEATH];
+		own = copy;
+	}
+	history.replaceState(up, "", { [UP_BENEATH]: true });
+	history.go(here, "", own);
+}
+function isUpBeneath(history) {
+	const state = history.getState();
+	return typeof state === "object" && state !== null && "upBeneath" in state;
+}
 var Sheets = class Sheets {
 	sheet = inject(MatBottomSheet);
 	location = inject(Location);
@@ -504,6 +521,20 @@ var Place = class Place {
 		if (!(event instanceof NavigationEnd) || pending === void 0 || pending.id !== event.id) return walk;
 		return { depth: settle(walk.depth, pending) };
 	}, this.seed()), map((walk) => (walk.depth?.current ?? 0) > 0)), { initialValue: false });
+	constructor() {
+		let first = !this.router.navigated;
+		if (!first) this.putUpBeneath(true);
+		this.router.events.pipe(filter((event) => event instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
+			this.putUpBeneath(first);
+			first = false;
+		});
+	}
+	putUpBeneath(first) {
+		const up = this.up();
+		if (up === void 0 || this.opened() || !(first || isUpBeneath(this.location))) return;
+		const url = this.router.createUrlTree([up.path], { queryParams: up.query });
+		putUpBeneath(this.location, this.router.serializeUrl(url));
+	}
 	seed() {
 		const id = this.router.navigated ? this.router.lastSuccessfulNavigation()?.id : void 0;
 		return id === void 0 ? {} : { depth: settle(void 0, {
@@ -540,7 +571,8 @@ i0.ɵɵngDeclareClassMetadata({
 	decorators: [{
 		type: Injectable,
 		args: [{ providedIn: "root" }]
-	}]
+	}],
+	ctorParameters: () => []
 });
 function upOf(root) {
 	let route = root;
@@ -898,6 +930,6 @@ i0.ɵɵngDeclareClassMetadata({
 		}]
 	}
 });
-export { Dialogs, PictureSheet, Pictures, Place, Scaffold, ScaffoldActions, ScaffoldContext, ScaffoldLeading, Sheets, TOP, UP, declaredUp, resolveUp, scaffoldTitle, wireBack };
+export { Dialogs, PictureSheet, Pictures, Place, Scaffold, ScaffoldActions, ScaffoldContext, ScaffoldLeading, Sheets, TOP, UP, UP_BENEATH, declaredUp, resolveUp, scaffoldTitle, wireBack };
 
 //# sourceMappingURL=xinutec-ui-scaffold.mjs.map

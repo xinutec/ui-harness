@@ -38,3 +38,40 @@ export function overlayOnTop(history: Pick<History, 'getState'>): boolean {
   const state: unknown = history.getState();
   return typeof state === 'object' && state !== null && 'overlay' in state;
 }
+
+/**
+ * The history-state key of the entry put beneath a first screen. Exported so
+ * dev-lint can see the installed scaffold does this (`DL-ANGULAR-BACK-LEAVES-APP`).
+ */
+export const UP_BENEATH = 'upBeneath';
+
+/** The part of `Location` putting up beneath a screen uses. */
+export type Beneath = Pick<Location, 'replaceState' | 'go' | 'path' | 'getState'>;
+
+/**
+ * Put `up` beneath the screen on view, as an entry of its own.
+ *
+ * A link, a reload or the Android wrapper reopening the last page start the
+ * app on a screen with nothing beneath it, so back left the app where the bar's
+ * arrow goes up. The screen's entry becomes up's, and the screen is pushed
+ * again on top with its own state, so the router still knows it. Android builds
+ * the same synthetic stack for a deep link.
+ */
+export function putUpBeneath(history: Beneath, up: string): void {
+  const here = history.path(true);
+  const state: unknown = history.getState();
+  let own = state;
+  if (typeof state === 'object' && state !== null) {
+    const copy: Record<string, unknown> = { ...state };
+    delete copy[UP_BENEATH];
+    own = copy;
+  }
+  history.replaceState(up, '', { [UP_BENEATH]: true });
+  history.go(here, '', own);
+}
+
+/** Whether the entry on view is one `putUpBeneath` made: back has just landed on it. */
+export function isUpBeneath(history: Pick<Beneath, 'getState'>): boolean {
+  const state: unknown = history.getState();
+  return typeof state === 'object' && state !== null && UP_BENEATH in state;
+}

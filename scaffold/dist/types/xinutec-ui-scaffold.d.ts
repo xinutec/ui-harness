@@ -50,6 +50,11 @@ type History = Pick<Location, 'go' | 'back' | 'path' | 'getState'>;
  * the same popstate (#1801).
  */
 export declare function wireBack(history: History, closed: Observable<unknown>): void;
+/**
+ * The history-state key of the entry put beneath a first screen. Exported so
+ * dev-lint can see the installed scaffold does this (`DL-ANGULAR-BACK-LEAVES-APP`).
+ */
+export declare const UP_BENEATH = "upBeneath";
 /** A picture to look at. */
 interface Picture {
   /** What it is, at the top: an address or a file name. */
@@ -221,6 +226,8 @@ export declare class Place {
    * would leave the app, or in a WebView do nothing at all.
    */
   readonly opened: Signal<boolean>;
+  constructor();
+  private putUpBeneath;
   /** The screen already on view when this service was made is the first. */
   private seed;
   readonly title: import("@angular/core").WritableSignal<Title | undefined>;

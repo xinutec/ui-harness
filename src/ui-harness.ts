@@ -1219,6 +1219,47 @@ export async function expectUpInTheBar(page: Page): Promise<void> {
 }
 
 /**
+ * Open `url` as the first screen and press back: it must land where the bar's
+ * arrow goes. A link, a reload or the Android wrapper reopening the last page
+ * all start the app on a screen with nothing beneath it in history, so unless
+ * the scaffold puts up there, back leaves the app. A screen with no arrow has
+ * nothing to check. Run it on a fresh page: earlier history would be gone back to.
+ */
+export async function expectBackGoesUp(page: Page, url: string): Promise<void> {
+	await page.goto(url);
+	const icon = "ui-scaffold mat-toolbar > button:first-child mat-icon";
+	await page.locator(icon).first().waitFor();
+	if ((await page.locator(icon).first().textContent())?.trim() !== "arrow_back") return;
+
+	const here = page.url();
+	const origin = new URL(here).origin;
+	const where = (at: string): string => {
+		const u = new URL(at);
+		return u.origin === origin ? `${u.pathname}${u.search}` : at;
+	};
+	await page.goBack();
+	await page
+		.waitForURL((u) => u.href !== here, { timeout: 5_000 })
+		// dev-lint: allow-ignored-error a timeout here is fine: the check below reports back going nowhere
+		.catch(() => undefined);
+	const back = page.url();
+	if (back === here) throw new LayoutError(`back from ${where(here)} as the first screen went nowhere`);
+	if (new URL(back).origin !== origin) {
+		throw new LayoutError(
+			`back from ${where(here)} as the first screen left the app (to ${back}): nothing is beneath it — does the scaffold put up there?`,
+		);
+	}
+
+	await page.goto(url);
+	await page.locator(icon).first().click();
+	await page.waitForURL((u) => u.href !== url, { timeout: 5_000 });
+	const up = page.url();
+	if (where(back) !== where(up)) {
+		throw new LayoutError(`back from ${where(here)} as the first screen went to ${where(back)}, but the arrow goes to ${where(up)}`);
+	}
+}
+
+/**
  * `open` opens a sheet or a dialog; back must close it and leave the URL as it
  * was. An overlay opened without `Sheets`/`Dialogs` has no history entry of its
  * own, so back leaves the screen and takes the overlay with it.

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectBackClosesOverlay, expectUpInTheBar } from '../src/ui-harness';
+import { expectBackClosesOverlay, expectBackGoesUp, expectUpInTheBar } from '../src/ui-harness';
 
 /**
  * Fixture specs for the scaffold checks. They need history, which a
@@ -82,4 +82,31 @@ test('back from an unwired sheet leaves the screen, and says so', async ({ page 
   await expect(expectBackClosesOverlay(page, () => page.locator('#raw').click())).rejects.toThrow(
     /back left the screen/,
   );
+});
+
+/** A detail screen whose arrow goes to `/`, and which puts `/` beneath itself when it is first. */
+const detail = (seeds: boolean): string => `
+  <ui-scaffold><mat-toolbar><button id="up"><mat-icon>arrow_back</mat-icon></button><h1>a task</h1></mat-toolbar></ui-scaffold>
+  <script>
+    document.getElementById('up').onclick = () => { location.href = '/'; };
+    if (${seeds} && history.state === null) {
+      const here = location.pathname;
+      history.replaceState({ upBeneath: true }, '', '/');
+      history.pushState({}, '', here);
+    }
+  </script>`;
+
+test('back from a first screen that put up beneath it goes up', async ({ page }) => {
+  await serve(page, detail(true));
+  await expectBackGoesUp(page, `${ORIGIN}/t/92`);
+});
+
+test('back from a first screen with nothing beneath it leaves the app, and says so', async ({ page }) => {
+  await serve(page, detail(false));
+  await expect(expectBackGoesUp(page, `${ORIGIN}/t/92`)).rejects.toThrow(/left the app/);
+});
+
+test('a screen with no up has nothing to check', async ({ page }) => {
+  await serve(page, bar('menu'));
+  await expectBackGoesUp(page, `${ORIGIN}/`);
 });

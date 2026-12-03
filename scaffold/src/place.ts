@@ -11,7 +11,7 @@ import {
   signal,
   TemplateRef,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   type ActivatedRouteSnapshot,
   NavigationEnd,
@@ -22,7 +22,7 @@ import {
 import { filter, map, scan } from 'rxjs';
 
 import { type Depth, type Step, settle } from './depth';
-import { overlayOnTop } from './history';
+import { isUpBeneath, overlayOnTop, putUpBeneath } from './history';
 import { declaredUp, resolveUp, type Up } from './up';
 
 /** Where the walk through history stands, and the navigation under way. */
@@ -98,6 +98,29 @@ export class Place {
     ),
     { initialValue: false },
   );
+
+  constructor() {
+    // Back from the first screen must go up, not out (`putUpBeneath`); and when
+    // back lands on that entry, its screen may have an up of its own.
+    let first = !this.router.navigated;
+    if (!first) this.putUpBeneath(true);
+    this.router.events
+      .pipe(
+        filter((event) => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => {
+        this.putUpBeneath(first);
+        first = false;
+      });
+  }
+
+  private putUpBeneath(first: boolean): void {
+    const up = this.up();
+    if (up === undefined || this.opened() || !(first || isUpBeneath(this.location))) return;
+    const url = this.router.createUrlTree([up.path], { queryParams: up.query });
+    putUpBeneath(this.location, this.router.serializeUrl(url));
+  }
 
   /** The screen already on view when this service was made is the first. */
   private seed(): Walk {
