@@ -59,9 +59,6 @@ class Liveness(
         unansweredResumedMs = 0L
     }
 
-    val isWedged: Boolean
-        get() = wedged
-
     companion object {
         /** How often to ask the renderer to prove it is alive. */
         const val PROBE_INTERVAL_MS = 5_000L

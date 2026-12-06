@@ -12,7 +12,6 @@ class LivenessTest {
             assertFalse(l.onResumedElapsed(5_000))
             l.onAnswered()
         }
-        assertFalse(l.isWedged)
     }
 
     @Test
@@ -20,7 +19,6 @@ class LivenessTest {
         val l = Liveness(wedgedAfterMs = 30_000)
         repeat(5) { assertFalse(l.onResumedElapsed(5_000)) } // 25 s
         assertTrue(l.onResumedElapsed(5_000)) // 30 s — tips over
-        assertTrue(l.isWedged)
     }
 
     @Test
@@ -28,8 +26,8 @@ class LivenessTest {
         // ⚠ The caller discards the restore point and tells the user. Doing that
         // every 5 s for as long as the page is frozen would be its own defect.
         val l = Liveness(wedgedAfterMs = 30_000)
-        repeat(6) { l.onResumedElapsed(5_000) }
-        assertTrue(l.isWedged)
+        repeat(5) { l.onResumedElapsed(5_000) }
+        assertTrue(l.onResumedElapsed(5_000))
         repeat(10) { assertFalse(l.onResumedElapsed(5_000)) }
     }
 
@@ -42,16 +40,16 @@ class LivenessTest {
         repeat(5) { l.onResumedElapsed(5_000) } // 25 s, nearly there
         l.onPaused()
         repeat(5) { assertFalse(l.onResumedElapsed(5_000)) } // 25 s more, still fine
-        assertFalse(l.isWedged)
     }
 
     @Test
     fun `an answer after a long silence clears it`() {
         val l = Liveness(wedgedAfterMs = 30_000)
-        repeat(6) { l.onResumedElapsed(5_000) }
-        assertTrue(l.isWedged)
+        repeat(5) { l.onResumedElapsed(5_000) }
+        assertTrue(l.onResumedElapsed(5_000))
         l.onAnswered()
-        assertFalse(l.isWedged)
         repeat(5) { assertFalse(l.onResumedElapsed(5_000)) }
+        // Cleared, not merely quiet: a fresh silence fires again.
+        assertTrue(l.onResumedElapsed(5_000))
     }
 }
