@@ -1,3 +1,6 @@
+/**
+ * Generated bundle index. Do not edit.
+ */
 import { ComponentType } from "@angular/cdk/portal";
 import { MatBottomSheetConfig, MatBottomSheetRef } from "@angular/material/bottom-sheet";
 import { MatDialogConfig, MatDialogRef } from "@angular/material/dialog";
