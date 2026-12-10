@@ -43,7 +43,7 @@ fi
 describe_range() {
   local repo="$1" old
   old="$(git -C "$repo" show HEAD:frontend/package.json 2>/dev/null \
-    | sed -n 's|.*ui-harness#\([0-9a-f]\{40\}\).*|\1|p' | head -1)"
+    | sed -n 's|.*ui-harness#\([0-9a-f]\{40\}\).*|\1|p' | sed -n 1p)"
   # No old pin, or a history that has been rewritten under us: fall back to the
   # one commit we can always describe rather than printing nothing.
   if [ -z "$old" ] || ! git -C "$HARNESS" merge-base --is-ancestor "$old" "$SHA" 2>/dev/null; then
