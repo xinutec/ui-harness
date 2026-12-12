@@ -56,7 +56,6 @@ worktree, which is what stops a neighbour's half-finished edit failing this gate
 for a reason no commit anywhere explains.
 
 -}
-
 let G = ../dev-lint/gate/schema.dhall
 
 let web = G.inShell ".#default"
@@ -67,172 +66,181 @@ let ktlintShell = G.inShell ".#ktlint"
 
 in  { name = "ui-harness"
     , checks =
-      [ {-  Deterministic install: fails if package.json and pnpm-lock.yaml
-            disagree. `--frozen-lockfile` is what `npm ci` was here — it refuses
-            rather than resolving, which is the whole point of the row.
-        -}
-        G.Check::{
-        , name = "pnpm install (frozen, from the lockfile)"
-        , argv = web [ "pnpm", "install", "--frozen-lockfile" ]
-        , env = G.nonInteractive
-        , timeout_s = 900
-        }
-      , {-  Pinned to dev-lint's committed HEAD — see the header. Not
-            `../dev-lint`, which would build whatever that worktree says right
-            now.
-        -}
-        G.Check::{
-        , name = "dev-lint (shared rules, whole repo)"
-        , argv = [ "nix", "run", "git+file:../dev-lint?ref=HEAD", "--", "." ]
-        , timeout_s = 900
-        }
-      , {-  strict + declaration; the thing the apps import is what gets
-            type-checked here.
-        -}
-        G.Check::{
-        , name = "tsc build (emits the published dist/ + .d.ts)"
-        , argv = web [ "pnpm", "run", "build" ]
-        , env = G.nonInteractive
-        , timeout_s = 900
-        }
-      , {-  src/*.spec.ts — the label rules and the flattener behind the shared
-            telemetry trace. Nine near-identical spec files across the fleet
-            before this; they run once, here.
-        -}
-        G.Check::{
-        , name = "vitest unit specs"
-        , argv = web [ "pnpm", "run", "test:unit" ]
-        , env = G.nonInteractive
-        , timeout_s = 900
-        }
-      , {-  Lint only — the formatter stays off, because src/ is tab-indented and
-            tests/ two-space and picking one is a decision about style rather
-            than correctness. The linter is here because DL-TS-STRINGIFY-GUARD
-            wants `noBaseToString`: nothing in this repo banned the default
-            object stringification that renders `[object Object]` in a UI.
-        -}
-        G.Check::{
-        , name = "biome (lint)"
-        , argv = web [ "pnpm", "run", "lint" ]
-        , env = G.nonInteractive
-        , timeout_s = 900
-        }
-      , {-  The build above covers src/ only, under a config that emits. This is
-            tsconfig.json, which governs src/ AND tests/ AND scripts/ — the last
-            of which is real code that used to be shell, where bump-consumers
-            shipped a silent substitution bug that rewrote a lockfile without its
-            manifest. It is also the config dev-lint's node-checks builds its TS
-            Program from: no root tsconfig.json meant all 36 typed rules skipped
-            every file in this repo.
-        -}
-        G.Check::{
-        , name = "tsc typecheck (whole repo, noEmit)"
-        , argv = web [ "pnpm", "run", "typecheck" ]
-        , env = G.nonInteractive
-        , timeout_s = 900
-        }
-      , {-  The specs in tests/ exercise the measurement functions against
-            setContent DOM at the same Pixel-7 geometry the real checks run at —
-            no app, no server.
-        -}
-        G.Check::{
-        , name = "playwright fixture specs (measurement fns @ phone geometry)"
-        , argv = web [ "pnpm", "test" ]
-        , env = G.nonInteractive
-        , timeout_s = 1800
-        }
-      , {-  The scaffold is its own install (scaffold/pnpm-lock.yaml), so the
-            rows above never touch it.
-        -}
-        G.Check::{
-        , name = "scaffold: install (frozen, from its own lockfile)"
-        , argv =
-            web [ "pnpm", "--dir", "scaffold", "install", "--frozen-lockfile" ]
-        , env = G.nonInteractive
-        , timeout_s = 900
-        }
-      , {-  Apps install the committed dist/, never a build of their own: see
-            the README. So the build here must reproduce what is committed,
-            byte for byte, and the next row says whether it did.
-        -}
-        G.Check::{
-        , name = "scaffold: build (ng-packagr)"
-        , argv = web [ "pnpm", "--dir", "scaffold", "run", "build" ]
-        , env = G.nonInteractive
-        , timeout_s = 900
-        }
-      , G.Check::{
-        , name = "scaffold: the committed dist/ is its build"
-        , argv = [ "git", "diff", "--exit-code", "--stat", "--", "scaffold/dist" ]
-        , timeout_s = 60
-        }
-      , G.Check::{
-        , name = "scaffold: unit specs (up, and history for overlays)"
-        , argv = web [ "pnpm", "--dir", "scaffold", "test" ]
-        , env = G.nonInteractive
-        , timeout_s = 900
-        }
-      , G.Check::{
-        , name = "scaffold: stylelint (the fleet's colour rules)"
-        , argv = web [ "pnpm", "--dir", "scaffold", "run", "lint:styles" ]
-        , env = G.nonInteractive
-        , timeout_s = 300
-        }
-      , {-  dev-lint's DL-KTLINT discovers apps by
-            `<module>/app/src/main/AndroidManifest.xml`, which a library module
-            has none of — so without this the shell would be the one Kotlin in the
-            fleet with no formatting gate. Same .editorconfig as every app.
+          [ G.Check::{
+            , {-  Deterministic install: fails if package.json and pnpm-lock.yaml
+                  disagree. `--frozen-lockfile` is what `npm ci` was here — it refuses
+                  rather than resolving, which is the whole point of the row.
+              -}
+              name = "pnpm install (frozen, from the lockfile)"
+            , argv = web [ "pnpm", "install", "--frozen-lockfile" ]
+            , env = G.nonInteractive
+            , timeout_s = 900
+            }
+          , G.Check::{
+            , {-  Pinned to dev-lint's committed HEAD — see the header. Not
+                  `../dev-lint`, which would build whatever that worktree says right
+                  now.
+              -}
+              name = "dev-lint (shared rules, whole repo)"
+            , argv =
+              [ "nix", "run", "git+file:../dev-lint?ref=HEAD", "--", "." ]
+            , timeout_s = 900
+            }
+          , G.Check::{
+            , {-  strict + declaration; the thing the apps import is what gets
+                  type-checked here.
+              -}
+              name = "tsc build (emits the published dist/ + .d.ts)"
+            , argv = web [ "pnpm", "run", "build" ]
+            , env = G.nonInteractive
+            , timeout_s = 900
+            }
+          , G.Check::{
+            , {-  src/*.spec.ts — the label rules and the flattener behind the shared
+                  telemetry trace. Nine near-identical spec files across the fleet
+                  before this; they run once, here.
+              -}
+              name = "vitest unit specs"
+            , argv = web [ "pnpm", "run", "test:unit" ]
+            , env = G.nonInteractive
+            , timeout_s = 900
+            }
+          , G.Check::{
+            , {-  Lint only — the formatter stays off, because src/ is tab-indented and
+                  tests/ two-space and picking one is a decision about style rather
+                  than correctness. The linter is here because DL-TS-STRINGIFY-GUARD
+                  wants `noBaseToString`: nothing in this repo banned the default
+                  object stringification that renders `[object Object]` in a UI.
+              -}
+              name = "biome (lint)"
+            , argv = web [ "pnpm", "run", "lint" ]
+            , env = G.nonInteractive
+            , timeout_s = 900
+            }
+          , G.Check::{
+            , {-  The build above covers src/ only, under a config that emits. This is
+                  tsconfig.json, which governs src/ AND tests/ AND scripts/ — the last
+                  of which is real code that used to be shell, where bump-consumers
+                  shipped a silent substitution bug that rewrote a lockfile without its
+                  manifest. It is also the config dev-lint's node-checks builds its TS
+                  Program from: no root tsconfig.json meant all 36 typed rules skipped
+                  every file in this repo.
+              -}
+              name = "tsc typecheck (whole repo, noEmit)"
+            , argv = web [ "pnpm", "run", "typecheck" ]
+            , env = G.nonInteractive
+            , timeout_s = 900
+            }
+          , G.Check::{
+            , {-  The specs in tests/ exercise the measurement functions against
+                  setContent DOM at the same Pixel-7 geometry the real checks run at —
+                  no app, no server.
+              -}
+              name =
+                "playwright fixture specs (measurement fns @ phone geometry)"
+            , argv = web [ "pnpm", "test" ]
+            , env = G.nonInteractive
+            , timeout_s = 1800
+            }
+          , G.Check::{
+            , {-  The scaffold is its own install (scaffold/pnpm-lock.yaml), so the
+                  rows above never touch it.
+              -}
+              name = "scaffold: install (frozen, from its own lockfile)"
+            , argv =
+                web
+                  [ "pnpm"
+                  , "--dir"
+                  , "scaffold"
+                  , "install"
+                  , "--frozen-lockfile"
+                  ]
+            , env = G.nonInteractive
+            , timeout_s = 900
+            }
+          , G.Check::{
+            , {-  Apps install the committed dist/, never a build of their own: see
+                  the README. So the build here must reproduce what is committed,
+                  byte for byte, and the next row says whether it did.
+              -}
+              name = "scaffold: build (ng-packagr)"
+            , argv = web [ "pnpm", "--dir", "scaffold", "run", "build" ]
+            , env = G.nonInteractive
+            , timeout_s = 900
+            }
+          , G.Check::{
+            , name = "scaffold: the committed dist/ is its build"
+            , argv =
+              [ "git", "diff", "--exit-code", "--stat", "--", "scaffold/dist" ]
+            , timeout_s = 60
+            }
+          , G.Check::{
+            , name = "scaffold: unit specs (up, and history for overlays)"
+            , argv = web [ "pnpm", "--dir", "scaffold", "test" ]
+            , env = G.nonInteractive
+            , timeout_s = 900
+            }
+          , G.Check::{
+            , name = "scaffold: stylelint (the fleet's colour rules)"
+            , argv = web [ "pnpm", "--dir", "scaffold", "run", "lint:styles" ]
+            , env = G.nonInteractive
+            , timeout_s = 300
+            }
+          , G.Check::{
+            , {-  dev-lint's DL-KTLINT discovers apps by
+                  `<module>/app/src/main/AndroidManifest.xml`, which a library module
+                  has none of — so without this the shell would be the one Kotlin in the
+                  fleet with no formatting gate. Same .editorconfig as every app.
 
-            Its own dev shell, not `.#android`'s copy: CI runs this step and must
-            not drag the unfree SDK in to do it, and a gate that used a different
-            ktlint locally than in CI is the divergence this repository exists to
-            stop. ktlint does its own pattern matching, so the globs are its to
-            interpret and need no shell.
-        -}
-        G.Check::{
-        , name = "ktlint (android/)"
-        , argv =
-            ktlintShell
-              [ "ktlint", "android/main/src/**/*.kt", "android/*.kts" ]
-        , timeout_s = 900
-        }
-      , {-  Restore's predicate, host confinement, and the CSS-colour parse — the
-            pieces of the shell that can be wrong without anything crashing.
-        -}
-        G.Check::{
-        , name = "shell unit tests (org.xinutec:shell)"
-        , argv =
-            android
-              [ "./android/gradlew"
-              , "-p"
-              , "android"
-              , "--console=plain"
-              , ":main:test"
-              ]
-        , timeout_s = 1800
-        }
-      , {-  The API was designed against life, so life is what proves it still
-            fits. Building it exercises the composite substitution end to end, and
-            puts a breaking change in the repository that caused it rather than in
-            eight apps at once.
+                  Its own dev shell, not `.#android`'s copy: CI runs this step and must
+                  not drag the unfree SDK in to do it, and a gate that used a different
+                  ktlint locally than in CI is the divergence this repository exists to
+                  stop. ktlint does its own pattern matching, so the globs are its to
+                  interpret and need no shell.
+              -}
+              name = "ktlint (android/)"
+            , argv =
+                ktlintShell
+                  [ "ktlint", "android/main/src/**/*.kt", "android/*.kts" ]
+            , timeout_s = 900
+            }
+          , G.Check::{
+            , {-  Restore's predicate, host confinement, and the CSS-colour parse — the
+                  pieces of the shell that can be wrong without anything crashing.
+              -}
+              name = "shell unit tests (org.xinutec:shell)"
+            , argv =
+                android
+                  [ "./android/gradlew"
+                  , "-p"
+                  , "android"
+                  , "--console=plain"
+                  , ":main:test"
+                  ]
+            , timeout_s = 1800
+            }
+          , G.Check::{
+            , {-  The API was designed against life, so life is what proves it still
+                  fits. Building it exercises the composite substitution end to end, and
+                  puts a breaking change in the repository that caused it rather than in
+                  eight apps at once.
 
-            Unconditional — see the header. The script skipped this with a warning
-            when life was not checked out beside this repo; a row that can quietly
-            not run is the failure this whole conversion is about.
-        -}
-        G.Check::{
-        , name = "life built against the shell (the demanding consumer)"
-        , argv =
-            android
-              [ "../life/android/gradlew"
-              , "-p"
-              , "../life/android"
-              , "--console=plain"
-              , ":app:assembleDebug"
-              ]
-        , timeout_s = 1800
-        }
-      , G.checkTable "../dev-lint"
-      ]
-      # G.acting "../dev-lint"
+                  Unconditional — see the header. The script skipped this with a warning
+                  when life was not checked out beside this repo; a row that can quietly
+                  not run is the failure this whole conversion is about.
+              -}
+              name = "life built against the shell (the demanding consumer)"
+            , argv =
+                android
+                  [ "../life/android/gradlew"
+                  , "-p"
+                  , "../life/android"
+                  , "--console=plain"
+                  , ":app:assembleDebug"
+                  ]
+            , timeout_s = 1800
+            }
+          , G.checkTable "../dev-lint"
+          ]
+        # G.acting "../dev-lint"
     }

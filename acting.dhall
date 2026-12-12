@@ -14,17 +14,17 @@ let Class = A.Class
 
 in  { ceilings =
         -- acts: each row names what it becomes (automation-model items 13-15)
-      { acts = 1
-      , bootstrap = 0
-      , by_design = 0
-      , observes = 0
-      , observer_checks = 0
-      }
+        { acts = 1
+        , bootstrap = 0
+        , by_design = 0
+        , observes = 0
+        , observer_checks = 0
+        }
     , subjects =
       [ subject
-              "scripts/land-bump.sh"
-              Class.Acts
-              "commits and pushes a harness bump in every consumer: `plan-run deps` territory"
-          , subject "scripts/setup-hooks.sh" Class.OutOfScope ""
+          "scripts/land-bump.sh"
+          Class.Acts
+          "commits and pushes a harness bump in every consumer: `plan-run deps` territory"
+      , subject "scripts/setup-hooks.sh" Class.OutOfScope ""
       ]
     }
