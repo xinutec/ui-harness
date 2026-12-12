@@ -1,7 +1,7 @@
 {
   "name": "@xinutec/ui-scaffold",
   "version": "0.1.0",
-  "description": "The fleet's Angular app frame: the top bar, where up goes from each route, and sheets and dialogs the back gesture closes. An Angular library, built by ng-packagr, beside @xinutec/ui-harness in the same repo.",
+  "description": "The fleet's Angular app frame: the top bar, where up goes from each route, sheets and dialogs the back gesture closes, and the one clock an app's polls run on. An Angular library, built by ng-packagr, beside @xinutec/ui-harness in the same repo.",
   "type": "module",
   "files": [
     "dist"

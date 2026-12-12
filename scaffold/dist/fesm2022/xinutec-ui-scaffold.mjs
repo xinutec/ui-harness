@@ -4,6 +4,8 @@ import { ChangeDetectionStrategy, Component, DestroyRef, Directive, Injectable, 
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheet, MatBottomSheetRef } from "@angular/material/bottom-sheet";
 import { MatDialog } from "@angular/material/dialog";
 import { NavigationEnd, NavigationStart, Router, RouterLink } from "@angular/router";
+import { Subject, catchError, filter, map, scan, tap, throwError } from "rxjs";
+import { HttpErrorResponse, HttpEventType } from "@angular/common/http";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import * as i1$1 from "@angular/material/button";
 import { MatButtonModule } from "@angular/material/button";
@@ -11,7 +13,6 @@ import * as i2$1 from "@angular/material/icon";
 import { MatIconModule } from "@angular/material/icon";
 import * as i3 from "@angular/material/progress-bar";
 import { MatProgressBarModule } from "@angular/material/progress-bar";
-import { filter, map, scan } from "rxjs";
 import * as i2 from "@angular/material/badge";
 import { MatBadgeModule } from "@angular/material/badge";
 import * as i5 from "@angular/material/menu";
@@ -123,6 +124,138 @@ i0.ɵɵngDeclareClassMetadata({
 		args: [{ providedIn: "root" }]
 	}]
 });
+const RETRY_MS = [
+	1e3,
+	2e3,
+	4e3,
+	8e3,
+	15e3
+];
+const LONGEST_MS = 15e3;
+const ATTEMPT_MS = 1e4;
+function wait(failed) {
+	return RETRY_MS[failed] ?? LONGEST_MS;
+}
+var LinkClock = class {
+	repeated = /* @__PURE__ */ new Set();
+	silent = signal(void 0, ...ngDevMode ? [{ debugName: "silent" }] : /* istanbul ignore next */ []);
+	back = new Subject();
+	failed = 0;
+	waiting;
+	overdue;
+	attempted = 0;
+	since = 0;
+	again = this.silent.asReadonly();
+	recovered = this.back.asObservable();
+	constructor() {
+		if (typeof document === "undefined") return;
+		document.addEventListener("visibilitychange", () => {
+			if (document.visibilityState === "visible") this.now();
+		});
+		window.addEventListener("online", () => this.now());
+	}
+	repeat(every, ask) {
+		const one = {
+			every,
+			ask
+		};
+		this.repeated.add(one);
+		if (this.silent() === void 0) one.timer = setInterval(ask, every);
+		ask();
+		return () => {
+			clearInterval(one.timer);
+			this.repeated.delete(one);
+		};
+	}
+	now() {
+		if (this.silent() !== void 0) {
+			clearTimeout(this.waiting);
+			this.waiting = void 0;
+			this.failed = 0;
+			this.silent.set(Date.now());
+		}
+		this.attempt();
+	}
+	answered() {
+		if (this.silent() === void 0) return;
+		clearTimeout(this.waiting);
+		clearTimeout(this.overdue);
+		this.waiting = void 0;
+		this.since = Date.now();
+		this.silent.set(void 0);
+		for (const one of this.repeated) one.timer = setInterval(one.ask, one.every);
+		if (Date.now() - this.attempted >= RETRY_MS[0]) this.attempt();
+		this.back.next();
+	}
+	unanswered() {
+		if (this.waiting !== void 0) return;
+		if (this.silent() === void 0) {
+			if (Date.now() - this.since > LONGEST_MS) this.failed = 0;
+			for (const one of this.repeated) {
+				clearInterval(one.timer);
+				one.timer = void 0;
+			}
+		}
+		clearTimeout(this.overdue);
+		const pause = wait(this.failed);
+		this.failed += 1;
+		this.silent.set(Date.now() + pause);
+		this.waiting = setTimeout(() => {
+			this.waiting = void 0;
+			this.attempt();
+		}, pause);
+	}
+	attempt() {
+		this.attempted = Date.now();
+		if (this.silent() !== void 0) {
+			clearTimeout(this.overdue);
+			this.overdue = setTimeout(() => this.unanswered(), ATTEMPT_MS);
+		}
+		for (const one of [...this.repeated]) one.ask();
+	}
+};
+var Link = class Link extends LinkClock {
+	static ɵfac = i0.ɵɵngDeclareFactory({
+		minVersion: "12.0.0",
+		version: "22.3.2",
+		ngImport: i0,
+		type: Link,
+		deps: null,
+		target: i0.ɵɵFactoryTarget.Injectable
+	});
+	static ɵprov = i0.ɵɵngDeclareInjectable({
+		minVersion: "12.0.0",
+		version: "22.3.2",
+		ngImport: i0,
+		type: Link,
+		providedIn: "root"
+	});
+};
+i0.ɵɵngDeclareClassMetadata({
+	minVersion: "12.0.0",
+	version: "22.3.2",
+	ngImport: i0,
+	type: Link,
+	decorators: [{
+		type: Injectable,
+		args: [{ providedIn: "root" }]
+	}]
+});
+function silence(status) {
+	return status === 0 || status === 504;
+}
+const linkInterceptor = (req, next) => {
+	const link = inject(Link);
+	return next(req).pipe(tap((event) => {
+		if (event.type === HttpEventType.Response) link.answered();
+	}), catchError((err) => {
+		if (err instanceof HttpErrorResponse) {
+			if (silence(err.status)) link.unanswered();
+			else link.answered();
+		}
+		return throwError(() => err);
+	}));
+};
 const FIT = {
 	scale: 1,
 	x: 0,
@@ -933,6 +1066,6 @@ i0.ɵɵngDeclareClassMetadata({
 		}]
 	}
 });
-export { Dialogs, PictureSheet, Pictures, Place, Scaffold, ScaffoldActions, ScaffoldContext, ScaffoldLeading, Sheets, TOP, UP, UP_BENEATH, UP_BENEATH_PROBE, declaredUp, resolveUp, scaffoldTitle, wireBack };
+export { ATTEMPT_MS, Dialogs, Link, PictureSheet, Pictures, Place, RETRY_MS, Scaffold, ScaffoldActions, ScaffoldContext, ScaffoldLeading, Sheets, TOP, UP, UP_BENEATH, UP_BENEATH_PROBE, declaredUp, linkInterceptor, resolveUp, scaffoldTitle, silence, wait, wireBack };
 
 //# sourceMappingURL=xinutec-ui-scaffold.mjs.map

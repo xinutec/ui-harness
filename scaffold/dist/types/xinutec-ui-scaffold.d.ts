@@ -9,6 +9,7 @@ import * as i0 from "@angular/core";
 import { OnDestroy, OnInit, Signal, TemplateRef } from "@angular/core";
 import { Location } from "@angular/common";
 import { Observable } from "rxjs";
+import { HttpInterceptorFn } from "@angular/common/http";
 import { MatMenuPanel } from "@angular/material/menu";
 /** `MatBottomSheet`, with every sheet it opens closed by the back gesture. */
 export declare class Sheets {
@@ -65,6 +66,76 @@ export declare const UP_BENEATH = "upBeneath";
  * `history.back()`, and only when this says it is there.
  */
 export declare const UP_BENEATH_PROBE = "xinutecUpBeneath";
+/**
+ * How long to wait before each attempt in a row at a server that does not answer,
+ * the last one for every attempt after it. The first is under the wait before
+ * silence is said at all, so a blip is over before anyone hears of it.
+ */
+export declare const RETRY_MS: readonly [1000, 2000, 4000, 8000, 15000];
+/**
+ * How long an attempt has to be answered. A request on a connection that has
+ * gone quiet neither fails nor is answered, for minutes: without a limit of
+ * this app's own, that one attempt would be the last.
+ */
+export declare const ATTEMPT_MS = 10000;
+/** How long to wait before attempt number `failed`, counted from none. */
+export declare function wait(failed: number): number;
+/**
+ * Whether the server answers, and when it is next asked while it does not.
+ *
+ * One clock for everything that asks the server on a timer: each poll keeping
+ * its own meant a phone with no signal asked six things every few seconds for
+ * ever, and no one of them could say when the next attempt was. Here every poll
+ * stops while the server is silent, all of them are tried together after a wait
+ * that grows, and all resume on the first answer. The wait starts short again
+ * only once the server has answered for longer than the longest wait.
+ *
+ * It learns of answers and silence from every request through
+ * [[linkInterceptor]], so nothing that polls has to report.
+ */
+declare class LinkClock {
+  private readonly repeated;
+  private readonly silent;
+  private readonly back;
+  private failed;
+  private waiting?;
+  /** Running while an attempt made in silence has neither failed nor been answered. */
+  private overdue?;
+  /** When everything was last asked together, in epoch milliseconds. */
+  private attempted;
+  /** When the server last began answering, in epoch milliseconds. */
+  private since;
+  /** When the server is next asked, in epoch milliseconds; nothing while it answers. */
+  readonly again: Signal<number | undefined>;
+  /** Each time the server answers after a silence. */
+  readonly recovered: Observable<void>;
+  constructor();
+  /**
+   * Do `ask` now and then every `every` milliseconds while the server answers,
+   * until the returned function is called.
+   */
+  repeat(every: number, ask: () => void): () => void;
+  /** Ask everything now: the phone is back in the hand, or back on a network. */
+  now(): void;
+  /** The server said something, an error included. */
+  answered(): void;
+  /** A request got no answer at all. */
+  unanswered(): void;
+  private attempt;
+}
+/**
+ * The app's one [[LinkClock]]. Apart from it so the clock is a plain class the
+ * scaffold's jsdom tests can load: they do not compile decorators.
+ */
+export declare class Link extends LinkClock {
+  static ɵfac: i0.ɵɵFactoryDeclaration<Link, never>;
+  static ɵprov: i0.ɵɵInjectableDeclaration<any>;
+}
+/**
+ * Tells [[Link]] whether the server answers, from every request: an error
+ * status is an answer, [[silence]] is not.
+ */
+export declare const linkInterceptor: HttpInterceptorFn;
 /** A picture to look at. */
 interface Picture {
   /** What it is, at the top: an address or a file name. */
@@ -351,4 +422,10 @@ export declare class Scaffold {
     };
   }, {}, never, ["*"], true, never>;
 }
+/**
+ * Whether a failed request's status means nothing answered: 0, the connection
+ * gave nothing back; 504, a service worker's offline answer or a proxy whose
+ * server did not reply. Any other status is the server speaking.
+ */
+export declare function silence(status: number): boolean;
 export type { History, Picture, Title, Up, UpDeclaration };

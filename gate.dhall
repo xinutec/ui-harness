@@ -175,7 +175,7 @@ in  { name = "ui-harness"
             , timeout_s = 60
             }
           , G.Check::{
-            , name = "scaffold: unit specs (up, and history for overlays)"
+            , name = "scaffold: unit specs"
             , argv = web [ "pnpm", "--dir", "scaffold", "test" ]
             , env = G.nonInteractive
             , timeout_s = 900

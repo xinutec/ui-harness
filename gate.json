@@ -201,7 +201,7 @@
       "env": {
         "CI": "true"
       },
-      "name": "scaffold: unit specs (up, and history for overlays)",
+      "name": "scaffold: unit specs",
       "timeout_s": 900
     },
     {

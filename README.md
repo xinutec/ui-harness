@@ -10,8 +10,8 @@ Three parts, one repo:
   is a WebView around: system-bar insets, page-coloured bars, back through SPA
   history, restore-on-reopen. Consumed by path, as a composite build.
 - **`scaffold/` — `@xinutec/ui-scaffold`, the Angular app frame.** The top bar,
-  where up goes from each screen, and sheets and dialogs the back gesture
-  closes. A package of its own, because it has to be built by ng-packagr: see
+  where up goes from each screen, sheets and dialogs the back gesture closes,
+  and the one clock an app's polls run on. A package of its own, because it has to be built by ng-packagr: see
   [below](#scaffold-the-angular-app-frame).
 
 They share a repo because they are the same job seen from two sides — one keeps
@@ -64,6 +64,15 @@ written.
 - **`Sheets.open(…)` and `Dialogs.open(…)`** in place of `MatBottomSheet` and
   `MatDialog`: each overlay gets a history entry, so a phone's back gesture
   closes the overlay and only the overlay.
+- **`Link`, the app's one clock for polls.** Every poll registers with
+  `link.repeat(every, ask)` (and calls what it returns on destroy); while the
+  server is silent all of them stop, are tried together on a growing wait with
+  ten seconds per attempt, and resume on the first answer, or at once when the
+  page comes back or the network returns. It learns of answers from
+  `linkInterceptor`, added to `provideHttpClient(withInterceptors([…]))`:
+  status 0 and a service worker's 504 are silence, any other status an answer.
+  dev-lint's DL-ANGULAR-INDEPENDENT-POLLS flags an app that polls from two
+  timers of its own.
 
 **Why a second package.** The harness is built by plain `tsc`, and an Angular
 decorator leaving it "carries metadata an AOT build cannot instantiate" (see
