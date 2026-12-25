@@ -520,12 +520,12 @@ abstract class WebShellActivity : ComponentActivity() {
         // that surfaced through onConsoleMessage as an app error. Harmless, and
         // it appears at exactly the moment somebody is reading the log to find
         // out why the page did not load — which is the worst time for a red
-        // herring. `null` here is already the "keep the colour you have" answer
-        // (see parseRgb).
+        // herring. `null` here is already the "no colour of its own" answer (see
+        // parseRgb), and such a page is on the shell's paper.
         web.evaluateJavascript(
             "document.body ? getComputedStyle(document.body).backgroundColor : null",
         ) { result ->
-            val color = parseCssColor(result) ?: return@evaluateJavascript
+            val color = parseCssColor(result) ?: getColor(R.color.shell_paper)
             val light = ColorUtils.calculateLuminance(color) > 0.5
             root.setBackgroundColor(color)
             WindowCompat.getInsetsController(window, window.decorView).apply {

@@ -10,7 +10,7 @@ import org.junit.Test
  * The failure this guards is silent by construction: an unreadable answer that
  * parsed as *something* would paint the bars a colour the page never had, and the
  * only symptom is two strips that don't match the app. Returning null instead
- * keeps the black the shell already set.
+ * leaves the strips the shell's own paper.
  */
 class CssColorTest {
     @Test
@@ -36,6 +36,9 @@ class CssColorTest {
         assertNull(parseRgb(null))
         assertNull(parseRgb("null")) // the page hadn't finished loading
         assertNull(parseRgb("\"transparent\""))
+        // The computed form of the same, on a page that paints no background:
+        // Chromium's own error page. Read as black, it blacked out the bars.
+        assertNull(parseRgb("\"rgba(0, 0, 0, 0)\""))
         assertNull(parseRgb("\"\""))
         // A colour space a canvas-era page can report but this doesn't decode.
         assertNull(parseRgb("\"color(display-p3 0.07 0.07 0.07)\""))
