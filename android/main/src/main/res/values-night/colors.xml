@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="shell_paper">#131315</color>
+    <!-- Black, for the darkest page: the console's is, where its reader chose so. -->
+    <color name="shell_paper">#000000</color>
 </resources>
