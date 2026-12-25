@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- The theme of every wrapper app: no action bar, for the WebView is the whole
+         UI, and a framework theme, so no app needs AppCompat or Material.
+
+         Light here and dark in values-night, so the apps follow the phone: a
+         WebView tells its page `prefers-color-scheme` by whether the app's theme
+         is a light one, and by nothing else. -->
+    <style name="Theme.Shell" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/shell_paper</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+    </style>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What is behind a page until it has loaded and told its own surface colour:
+         here on a light phone, in values-night on a dark one. Between the apps'
+         own surfaces, which differ by a tint nobody sees change. -->
+    <color name="shell_paper">#FBF9F9</color>
+</resources>

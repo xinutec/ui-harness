@@ -8,6 +8,7 @@ import android.content.SharedPreferences
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
@@ -26,6 +27,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.edit
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -53,9 +55,12 @@ import androidx.core.view.WindowInsetsControllerCompat
  * - **Insets, including the IME.** With edge-to-edge enforced at targetSdk 35+ the
  *   window no longer resizes for the keyboard, so the padding is applied here or
  *   the IME draws straight over the page and buries bottom sheets.
+ * - **Light or dark as the phone is**, by `Theme.Shell` in `res/values` and
+ *   `res/values-night`: a WebView tells its page `prefers-color-scheme` by
+ *   whether the app's theme is a light one, and by nothing else.
  * - **Bars painted with the page's own colour**, read from its `body` background
- *   after load, so the strips follow the web app's light/dark theme instead of a
- *   hardcoded black.
+ *   after load and after the phone goes light or dark, and their icons made to
+ *   stand out on it.
  * - **Restore-on-reopen**, filtered through [Restore] so a spent login callback can
  *   never become the page every cold launch reloads.
  * - **Back through SPA history**, on [androidx.activity.OnBackPressedDispatcher].
@@ -70,13 +75,15 @@ import androidx.core.view.WindowInsetsControllerCompat
  *
  * ## What the app's manifest still owns
  *
- * `configChanges="orientation|screenSize|keyboardHidden|screenLayout"` on the
- * activity, so rotation keeps the WebView with its route and scroll position
- * intact; `windowSoftInputMode="adjustResize"` for pre-35 devices; and
+ * `theme="@style/Theme.Shell"` on the application;
+ * `configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"` on the
+ * activity, so turning the phone, or its going light or dark, keeps the WebView with
+ * its route, its scroll position and whatever is half typed;
+ * `windowSoftInputMode="adjustResize"` for pre-35 devices; and
  * `enableOnBackInvokedCallback="true"` for predictive back. A library cannot set
- * attributes on the app's own activity element, so the shell checks the first at
- * runtime and says so in logcat rather than letting rotation silently reload the
- * page. Held identical across apps by dev-lint's `DL-ANDROID-WEBVIEW-MANIFEST`.
+ * attributes on the app's own elements, so the shell checks `configChanges` at
+ * runtime and says so in logcat rather than letting the page silently reload. Held
+ * identical across apps by dev-lint's `DL-ANDROID-WEBVIEW-MANIFEST`.
  */
 abstract class WebShellActivity : ComponentActivity() {
     /** What this app is. Read once, in [onCreate]. */
@@ -175,8 +182,9 @@ abstract class WebShellActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applyWebDebugging()
-        warnIfRotationRecreates()
+        warnIfRecreated()
         prefs = getSharedPreferences(shell.prefsName, Context.MODE_PRIVATE)
+        val paper = getColor(R.color.shell_paper)
         web =
             WebView(this).apply {
                 layoutParams =
@@ -212,9 +220,8 @@ abstract class WebShellActivity : ComponentActivity() {
                 settings.allowContentAccess = false
                 webViewClient = createWebViewClient()
                 webChromeClient = createWebChromeClient()
-                // Black until the page loads and reports its surface colour; avoids
-                // a white flash on launch.
-                setBackgroundColor(Color.BLACK)
+                // A WebView is white until the page paints: a flash on a dark phone.
+                setBackgroundColor(paper)
             }
         onWebViewCreated(web)
         // Inset the WebView from the system bars by padding a wrapper ViewGroup
@@ -224,7 +231,7 @@ abstract class WebShellActivity : ComponentActivity() {
         root =
             FrameLayout(this).apply {
                 addView(web)
-                setBackgroundColor(Color.BLACK)
+                setBackgroundColor(paper)
             }
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             // ime() included: with enforced edge-to-edge (targetSdk 35+) the window
@@ -281,6 +288,25 @@ abstract class WebShellActivity : ComponentActivity() {
         super.onPause()
     }
 
+    /**
+     * The phone may have gone light or dark. The WebView hears it after this and
+     * tells the page, which follows in place; the bars wait until the page has drawn
+     * itself so, or they would be read in the colour it is leaving.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        web.setBackgroundColor(getColor(R.color.shell_paper))
+        web.post {
+            if (isDestroyed) return@post
+            web.postVisualStateCallback(
+                0,
+                object : WebView.VisualStateCallback() {
+                    override fun onComplete(requestId: Long) = paintBars()
+                },
+            )
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         liveness.onAnswered()
@@ -288,8 +314,8 @@ abstract class WebShellActivity : ComponentActivity() {
         ticker.postDelayed(tick, Liveness.PROBE_INTERVAL_MS)
     }
 
-    // `configChanges` keeps the Activity across rotation, so this only fires on a
-    // real finish — release the WebView instead of leaking it. A subclass with its
+    // `configChanges` keeps the Activity when the phone turns or goes dark, so this
+    // only fires on a real finish — release the WebView instead of leaking it. A subclass with its
     // own views to release overrides this and calls super LAST.
     override fun onDestroy() {
         ticker.removeCallbacks(tick)
@@ -430,23 +456,9 @@ abstract class WebShellActivity : ComponentActivity() {
             askUpBeneath()
         }
 
-        // Paint the strips behind the system bars with the web UI's own surface
-        // colour instead of a hardcoded black; it follows the page's light/dark
-        // theme, so read its body background.
         override fun onPageFinished(view: WebView, url: String) {
             super.onPageFinished(view, url)
-            // Guarded, because a page that failed to load still finishes: Chromium's
-            // own error page has no `body`, so the unguarded read threw a TypeError
-            // that surfaced through onConsoleMessage as an app error. Harmless, and
-            // it appears at exactly the moment somebody is reading the log to find
-            // out why the page did not load — which is the worst time for a red
-            // herring. `null` here is already the "keep the colour you have" answer
-            // (see parseRgb).
-            view.evaluateJavascript(
-                "document.body ? getComputedStyle(document.body).backgroundColor : null",
-            ) { result ->
-                parseCssColor(result)?.let(root::setBackgroundColor)
-            }
+            paintBars()
         }
     }
 
@@ -497,6 +509,32 @@ abstract class WebShellActivity : ComponentActivity() {
 
     // ---- setup ----
 
+    /**
+     * Paint the strips behind the system bars in the page's own surface colour, its
+     * `body` background, and their icons dark on a light one. The page is asked,
+     * not the phone: a page may have a light/dark choice of its own.
+     */
+    private fun paintBars() {
+        // Guarded, because a page that failed to load still finishes: Chromium's
+        // own error page has no `body`, so the unguarded read threw a TypeError
+        // that surfaced through onConsoleMessage as an app error. Harmless, and
+        // it appears at exactly the moment somebody is reading the log to find
+        // out why the page did not load — which is the worst time for a red
+        // herring. `null` here is already the "keep the colour you have" answer
+        // (see parseRgb).
+        web.evaluateJavascript(
+            "document.body ? getComputedStyle(document.body).backgroundColor : null",
+        ) { result ->
+            val color = parseCssColor(result) ?: return@evaluateJavascript
+            val light = ColorUtils.calculateLuminance(color) > 0.5
+            root.setBackgroundColor(color)
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                isAppearanceLightStatusBars = light
+                isAppearanceLightNavigationBars = light
+            }
+        }
+    }
+
     /** Off the main thread, once; a failure is dropped, the app does not need it. */
     private fun sendBeacon(beacon: Beacon) {
         Thread {
@@ -533,17 +571,18 @@ abstract class WebShellActivity : ComponentActivity() {
     }
 
     /**
-     * Say so in logcat if the activity will be recreated on rotation. Without the
-     * `configChanges` declaration nothing fails — the app simply reloads the page
-     * and loses the scroll position on every turn of the phone, which reads as a
-     * slow app rather than as a missing manifest attribute.
+     * Say so in logcat if the activity will be recreated when the phone is turned or
+     * goes light or dark. Without the `configChanges` declaration nothing fails — the
+     * app simply reloads the page and loses the scroll position each time, which reads
+     * as a slow app rather than as a missing manifest attribute.
      */
-    private fun warnIfRotationRecreates() {
+    private fun warnIfRecreated() {
         val wanted =
             ActivityInfo.CONFIG_ORIENTATION or
                 ActivityInfo.CONFIG_SCREEN_SIZE or
                 ActivityInfo.CONFIG_KEYBOARD_HIDDEN or
-                ActivityInfo.CONFIG_SCREEN_LAYOUT
+                ActivityInfo.CONFIG_SCREEN_LAYOUT or
+                ActivityInfo.CONFIG_UI_MODE
         val declared =
             try {
                 packageManager.getActivityInfo(componentName, 0).configChanges
@@ -554,8 +593,8 @@ abstract class WebShellActivity : ComponentActivity() {
             Log.w(
                 TAG,
                 "$componentName does not declare configChanges for " +
-                    "orientation|screenSize|keyboardHidden|screenLayout — the WebView " +
-                    "will be recreated (and the page reloaded) on rotation",
+                    "orientation|screenSize|keyboardHidden|screenLayout|uiMode — the " +
+                    "WebView will be recreated (and the page reloaded) when one changes",
             )
         }
     }

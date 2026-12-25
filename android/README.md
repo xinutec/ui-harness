@@ -102,14 +102,19 @@ calls `super` — it extends the shell's behaviour rather than replacing it.
 
 ## What the app's manifest still owns
 
-A library cannot set attributes on the app's own `<activity>`, so these stay in
-each manifest (and are held identical across apps by dev-lint's
+A library cannot set attributes on the app's own `<application>` and `<activity>`,
+so these stay in each manifest (and are held identical across apps by dev-lint's
 `DL-ANDROID-WEBVIEW-MANIFEST`):
 
-- `configChanges="orientation|screenSize|keyboardHidden|screenLayout"` — keeps the
-  WebView, its route and its scroll position across rotation. The shell checks
-  this one at runtime and warns in logcat under `web-shell`, because without it
-  nothing fails: the page just reloads on every turn of the phone.
+- `theme="@style/Theme.Shell"` — the shell's theme, light in `res/values` and dark
+  in `res/values-night`, which is how an app follows the phone: a WebView tells its
+  page `prefers-color-scheme` by whether the app's theme is a light one, and by
+  nothing else. The page does the rest with `color-scheme: light dark`.
+- `configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"` —
+  keeps the WebView, its route, its scroll position and whatever is half typed when
+  the phone turns or goes light or dark. The shell checks this one at runtime and
+  warns in logcat under `web-shell`, because without it nothing fails: the page
+  just reloads each time.
 - `windowSoftInputMode="adjustResize"` — pre-35 devices resize the window for the
   keyboard; 35+ get the shell's `Type.ime()` padding instead.
 - `enableOnBackInvokedCallback="true"` — predictive back on API 33+.
@@ -128,11 +133,11 @@ change lands in this repo rather than in eight apps at once.
 
 An app's page updates with each deploy; its shell only when its APK is rebuilt.
 Every wrapper's versionCode counts this tree's commits, so a shell change committed
-here makes each app on the Pixel 9 stale to xinutec-infra's android plan, which
+here makes each app on the Pixel 11 stale to xinutec-infra's android plan, which
 rebuilds and installs them all:
 
 ```sh
-cd ~/Code/xinutec-infra/plan && plan-run android-pixel9 --settings settings.json --apply
+cd ~/Code/xinutec-infra/plan && plan-run android-pixel11 --settings settings.json --apply
 ```
 
 Each shell reports the commit it was built from (`XinutecShell/<commit>`, sent once
